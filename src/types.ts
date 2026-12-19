@@ -236,6 +236,10 @@ export interface CodexProviderConfig {
   modelDefaultReasoningEfforts?: Record<string, string>;
   noReasoningModels?: string[];
   chatgptWeb?: {
+    /** Upstream transport. Auto prefers the localhost direct bridge and falls back selectively. */
+    transport?: "browser" | "direct" | "auto";
+    /** Local OpenAI-compatible bridge base URL used by direct/auto transport. */
+    directBaseUrl?: string;
     /** ChatGPT custom connector attached to tool-capable temporary chats. */
     appName?: string;
     /** Explicit browser owner. Launcher mode attaches to the embedded Electron ChatGPT surface. */

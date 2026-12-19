@@ -21,6 +21,8 @@ export interface CompiledChatGptWebPrompt {
 
 export interface CompileChatGptWebPromptOptions {
   captureLunaCheckpoint?: boolean;
+  /** Direct transport exposes Codex tools as native function schemas instead of an MCP broker token. */
+  directTools?: boolean;
 }
 
 const RETIRED_TURN_HANDLE = /\b(turn|binding)_[A-Za-z0-9_-]{24,}/g;
@@ -205,8 +207,11 @@ export function compileChatGptWebPrompt(
   if (captureLunaCheckpoint && (parsed.modelId !== CHATGPT_WEB_LUNA_MODEL_ID || parsed._compactionRequest)) {
     throw new Error("Rolling checkpoints are supported only for normal ChatGPT Luna turns");
   }
-  if (mode.localTools && !turnToken) {
+  if (mode.localTools && !turnToken && options?.directTools !== true) {
     throw new Error("Tool-capable ChatGPT web mode requires a broker turn token");
+  }
+  if (options?.directTools === true && !mode.localTools) {
+    throw new Error("Direct Codex tools require a tool-capable ChatGPT Web effort");
   }
   if (!mode.localTools && turnToken !== undefined) {
     throw new Error("A read-only ChatGPT Web effort must not receive a local-tool capability token");

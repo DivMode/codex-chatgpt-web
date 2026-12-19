@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { AdapterEvent, CodexParsedRequest } from "../../types";
-import type { BrokerToolRequest } from "./turn-broker";
+import type { ChatGptTransportRuntime, ChatGptTransportToolRequest } from "./transport";
 import {
   extractChatGptCompactionSourceRevision,
   extractChatGptTurnIdentity,
@@ -114,16 +114,7 @@ export class ChatGptTextFeed {
   }
 }
 
-interface ChatGptTurnRuntimeBase {
-  browser: Promise<string>;
-  trace: ChatGptTraceFeed;
-  text: ChatGptTextFeed;
-  cancel: () => void;
-}
-
-export type ChatGptTurnRuntime =
-  | (ChatGptTurnRuntimeBase & { mode: "tools"; token: Promise<string> })
-  | (ChatGptTurnRuntimeBase & { mode: "read-only" });
+export type ChatGptTurnRuntime = ChatGptTransportRuntime;
 
 function executionKey(parsed: CodexParsedRequest, payload: unknown): string {
   return createHash("sha256").update(JSON.stringify({
@@ -175,7 +166,7 @@ export class ChatGptTurnSession {
   readonly createdAt = Date.now();
   private lastTouchedAt = this.createdAt;
   readonly browserOutcome: Promise<ChatGptBrowserOutcome>;
-  private readonly outstandingById = new Map<string, BrokerToolRequest>();
+  private readonly outstandingById = new Map<string, ChatGptTransportToolRequest>();
   private readonly deliveredResultIds = new Set<string>();
   private outstandingReasoning: string[] = [];
   private finalReasoning: string[] = [];
@@ -185,7 +176,7 @@ export class ChatGptTurnSession {
   private tail: Promise<void> = Promise.resolve();
 
   constructor(readonly runtime: ChatGptTurnRuntime) {
-    this.browserOutcome = runtime.browser
+    this.browserOutcome = runtime.completion
       .then(answer => ({ type: "final", answer }) as ChatGptBrowserOutcome)
       .catch(error => ({ type: "error", error: error instanceof Error ? error : new Error(String(error)) }) as ChatGptBrowserOutcome)
       .then(outcome => {
@@ -209,7 +200,7 @@ export class ChatGptTurnSession {
     return this.lastTouchedAt;
   }
 
-  outstanding(): BrokerToolRequest[] {
+  outstanding(): ChatGptTransportToolRequest[] {
     return [...this.outstandingById.values()];
   }
 
@@ -221,7 +212,7 @@ export class ChatGptTurnSession {
     return this.settledBrowserOutcome === undefined;
   }
 
-  setOutstanding(requests: BrokerToolRequest[], reasoning: string[] = [], prelude: AdapterEvent[] = []): void {
+  setOutstanding(requests: ChatGptTransportToolRequest[], reasoning: string[] = [], prelude: AdapterEvent[] = []): void {
     if (this.outstandingById.size > 0) throw new Error("cannot emit a new ChatGPT tool batch while the previous batch is unresolved");
     for (const request of requests) {
       if (this.deliveredResultIds.has(request.callId) || this.outstandingById.has(request.callId)) {
